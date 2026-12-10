@@ -52,8 +52,8 @@ skills/webmcp/
 - The skill covers the site's side. Defenses inside the browser and the agent are out of a site's hands.
 - Passing polyfill tests show the tool logic is right. They do not show that a particular agent can see or use the tools; check the [implementation status](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md).
 - The Vue and Pinia patterns come from a working demo. There are no React or Angular patterns here.
-- Only tools registered from JavaScript with `registerTool()` are covered. Declarative form attributes are not.
-- The API facts were run against `@w3c/webmcp-polyfill` 0.2.1, not against a browser's native implementation.
+- Declarative form attributes are not in the spec text (see `declarative-api-explainer.md`). The skill has a short section on them; the same risk tiers and security checklist apply. The worked examples use `registerTool()`.
+- The API facts were run against `@w3c/webmcp-polyfill` 0.2.2, not against a browser's native implementation.
 
 ## Other WebMCP skills
 
@@ -107,8 +107,8 @@ cp -r webmcp-skill/skills/webmcp ~/.claude/skills/webmcp
 - 這份 skill 只處理網站這一側。瀏覽器和 Agent 那一側的防禦，網站管不到。
 - polyfill 測試通過，代表工具邏輯正確，不代表某個 Agent 一定看得到、用得了這些工具。各家支援狀況請看 [implementation status](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md)。
 - Vue 和 Pinia 的寫法來自實際運作的 demo；沒有 React 和 Angular 的寫法。
-- 只涵蓋用 `registerTool()` 從 JavaScript 註冊的工具，不含在 HTML 表單上加屬性的宣告式寫法。
-- API 行為是用 `@w3c/webmcp-polyfill` 0.2.1 實測的，沒有在瀏覽器的原生實作上跑過。
+- 宣告式表單屬性不在規格正文裡（見 `declarative-api-explainer.md`）。這份 skill 有一段簡短說明，三級分類和資安檢查同樣適用；範例仍用 `registerTool()`。
+- API 行為是用 `@w3c/webmcp-polyfill` 0.2.2 實測的，沒有在瀏覽器的原生實作上跑過。
 
 ### 其他 WebMCP skill
 

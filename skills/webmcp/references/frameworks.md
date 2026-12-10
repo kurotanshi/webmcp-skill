@@ -66,8 +66,9 @@ export function createSetFavoriteTool() {
     name: 'set_favorite',
     // ...
     async execute(input) {
-      if (typeof input?.id !== 'string' || !getSession(input.id)) {
-        return { ok: false, message: 'Unknown session id. Call search_sessions to find the id.' }
+      if (typeof input?.id !== 'string') return { ok: false, message: 'id must be a string.' }
+      if (!getSession(input.id)) {
+        return { ok: false, message: 'No session with that id. Call search_sessions to find the id.' }
       }
       if (typeof input?.favorited !== 'boolean') return { ok: false, message: 'favorited must be true or false.' }
       const store = useFavoritesStore()   // resolved at call time, after Pinia is installed

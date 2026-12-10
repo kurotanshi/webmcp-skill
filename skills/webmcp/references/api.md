@@ -1,6 +1,6 @@
 # WebMCP API reference
 
-Checked on 2026-12-10 against the spec source (`webmachinelearning/webmcp`, `index.bs`, main branch at commit `818b5c0`, 2026-12-08). Behaviors marked *(polyfill-tested)* were run against `@w3c/webmcp-polyfill` 0.2.1. The API is still changing; if the current spec disagrees with this file, follow the spec.
+Checked on 2026-12-10 against the spec source (`webmachinelearning/webmcp`, `index.bs`, main branch at commit `818b5c0`, 2026-12-08). Behaviors marked *(polyfill-tested)* were run against `@w3c/webmcp-polyfill` 0.2.2. The API is still changing; if the current spec disagrees with this file, follow the spec.
 
 - Spec: <https://webmachinelearning.github.io/webmcp/>
 - Chrome documentation: <https://developer.chrome.com/docs/ai/webmcp>, and the per-version change log: <https://developer.chrome.com/docs/ai/webmcp/updates>
@@ -106,7 +106,12 @@ await ctx.registerTool(
       properties: { query: { type: 'string', description: 'Keywords, for example "blue mug".' } },
       required: ['query'],
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      readOnlyHint: true,
+      untrustedContentHint: false,
+      consequentialHint: false,
+      debugging: false,
+    },
     async execute(input, { signal }) {
       if (typeof input?.query !== 'string') return { ok: false, message: 'query must be a string.' }
       const all = catalog.search(input.query.slice(0, 100))
@@ -120,8 +125,9 @@ await ctx.registerTool(
 - `registerTool()` resolves to `undefined`. It does not return the tool.
 - `name`: 1 to 128 characters, only ASCII letters, digits, `_`, `-` and `.`. That is the spec's limit; see `tool-design.md` for the much shorter lengths Chrome recommends.
 - `title` is for display in browser UI; localize it. `description` is for the model.
-- `inputSchema` and `outputSchema` are plain JSON Schema objects. They must survive `JSON.stringify` (no cycles, no class instances).
-- Annotations are hints to the agent. None of them is enforced by the browser. Set the ones that are true for the tool, and leave `debugging` unset.
+- `inputSchema` and `outputSchema` are JSON Schema values. `registerTool()` runs the spec's "serialize a JavaScript object to a JSON object string" step on each one ([PR #410](https://github.com/webmachinelearning/webmcp/pull/410)). The JSON text must parse back to an object or an array. A `toJSON()` that returns a primitive (`1`, a string, `null`) makes `registerTool()` reject with `TypeError` *(polyfill-tested)*. So does a `toJSON()` that returns `undefined`, or a cycle, because `JSON.stringify` produced no JSON text. An array passes that check. Prefer a schema object anyway.
+- `executeTool()` runs the same step on its input. Omitting the input is fine: the spec substitutes `{}`. An array is accepted. A `toJSON()` that returns a primitive rejects with `TypeError` *(polyfill-tested)*.
+- Annotations are hints. The browser does not enforce them. Pass an `annotations` object and set every hint to `true` or `false`: `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, `debugging`. The IDL still defaults an omitted member to `false`, so a tool that sets only the true ones is reported as the rest being `false` *(polyfill-tested)*. [Issue #53](https://github.com/webmachinelearning/webmcp/issues/53) leans toward a tri-state (unset, true, false), and open [PR #407](https://github.com/webmachinelearning/webmcp/pull/407) proposes dropping those defaults. An agent may treat an unset hint as unknown. An explicit `false` stays a claim either way.
 
 ## When registerTool rejects
 
@@ -134,9 +140,11 @@ await ctx.registerTool(
 | The `tools` permissions policy blocks this document | `NotAllowedError` |
 | The signal passed in is already aborted | the signal's abort reason *(polyfill-tested)* |
 | An `exposedTo` entry is not a valid, potentially trustworthy origin | `SecurityError` |
-| A schema cannot be serialized | the exception from serialization, usually `TypeError` |
+| A schema serializes to a primitive, or cannot be serialized | `TypeError` *(polyfill-tested)* |
 
 Always handle the rejection. A duplicate-name rejection on a name you own is worth logging loudly: either your own code registered twice (a component mounted twice, hot reload) or another script on the page took the name first.
+
+An empty description rejects with `InvalidStateError`. Polyfill 0.2.2 also rejects a description made only of ASCII whitespace, with that same error *(polyfill-tested)*. The spec text at `818b5c0` only names the empty string.
 
 ## The execute callback
 
@@ -172,11 +180,15 @@ const ready = registerAll(ctx, [searchTool, favoriteTool], signal) // in framewo
 ctx.waitForToolsUntil?.(ready)
 ```
 
-`waitForToolsUntil()` is synchronous and can be called more than once; the page counts as ready when every promise passed in has settled, or after a browser-defined timeout. It is newer than the rest of the API, so call it with `?.`.
+`waitForToolsUntil()` is synchronous and can be called more than once; the page counts as ready when every promise passed in has settled, or after a browser-defined timeout. Chrome's current timeout is 10 seconds (<https://developer.chrome.com/docs/ai/webmcp/updates>). It is newer than the rest of the API, so call it with `?.`.
+
+On a full page load, an agent cannot tell whether the page will call `waitForToolsUntil()`. The cutoff for that first wait is still open ([issue #328](https://github.com/webmachinelearning/webmcp/issues/328)): when `<head>` finishes parsing, or at `DOMContentLoaded`. The spec does not pick one.
 
 ## Reading and calling tools from the page
 
 `getTools()` and `executeTool()` are for JavaScript on the page: an in-page assistant, a debug panel, tests. A browser's built-in agent reads tools through its own channel.
+
+`getTools()` is a method of `document.modelContext`. Moving it to `window.getTools()` is under discussion in draft [PR #408](https://github.com/webmachinelearning/webmcp/pull/408) and is not in the spec text checked here. Keep calling `document.modelContext.getTools()`.
 
 ```js
 const tools = await ctx.getTools()
@@ -198,6 +210,7 @@ const result = JSON.parse(json) // executeTool resolves to a JSON string
 - The `tools` permissions policy defaults to `'self'`. A cross-origin iframe cannot register, list or call tools unless the embedder writes `<iframe allow="tools">`.
 - `Permissions-Policy: tools=()` turns WebMCP off for a document and all its frames.
 - A tool is visible only to same-origin documents by default. Cross-origin visibility needs both sides to opt in: the provider lists origins in `exposedTo`, and the caller lists origins in `getTools({ fromOrigins })`. Leave `exposedTo` empty unless the user asks for cross-origin tools.
+- Whether a cross-origin iframe must also opt in before the browser's own agent uses its tools is under discussion in [issue #389](https://github.com/webmachinelearning/webmcp/issues/389). The spec text checked here does not require that opt-in. What it does require is the embedder's `allow="tools"`, and `exposedTo` / `fromOrigins` when another document calls the tools.
 
 ## TypeScript
 
