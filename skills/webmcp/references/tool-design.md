@@ -111,12 +111,7 @@ export function createSearchSessionsTool() {
       },
       required: ['query'],
     },
-    annotations: {
-      readOnlyHint: true,
-      untrustedContentHint: false,
-      consequentialHint: false,
-      debugging: false,
-    },
+    annotations: { readOnlyHint: true },
     async execute(input, { signal }) {
       if (signal.aborted) throw signal.reason
       if (typeof input?.query !== 'string') return { ok: false, message: 'query must be a string.' }
@@ -151,12 +146,6 @@ export function createSetFavoriteTool() {
       },
       required: ['id', 'favorited'],
     },
-    annotations: {
-      readOnlyHint: false,
-      untrustedContentHint: false,
-      consequentialHint: false,
-      debugging: false,
-    },
     async execute(input) {
       if (typeof input?.id !== 'string') return { ok: false, message: 'id must be a string.' }
       const id = input.id
@@ -171,7 +160,7 @@ export function createSetFavoriteTool() {
 }
 ```
 
-A tool that only changes what is on screen (opens a dialog, switches a tab, asks the user to pick something) belongs here too. It writes no data, but it is not a background read, so set `readOnlyHint: false` with the other hints.
+A tool that only changes what is on screen (opens a dialog, switches a tab, asks the user to pick something) belongs here too. It writes no data, but it is not a background read, so it does not get `readOnlyHint: true`.
 
 ### Tier 3: needs the user's OK
 
@@ -220,12 +209,7 @@ function createSubmitFeedbackTool() {
     description:
       'Send the feedback the user has confirmed on the page. This writes to the server and cannot be withdrawn. ' +
       'Takes no arguments: it sends exactly what the user confirmed.',
-    annotations: {
-      readOnlyHint: false,
-      untrustedContentHint: false,
-      consequentialHint: true,
-      debugging: false,
-    },
+    annotations: { consequentialHint: true },
     async execute(_input, { signal }) {
       const payload = confirmed                 // the snapshot, never the live draft
       if (!payload) return { ok: false, message: 'The user has not confirmed. Nothing was sent.' }
@@ -279,14 +263,4 @@ async execute(input, { signal }) {
 }
 ```
 
-Send what the user confirmed (`confirmed.text`), which may differ from what the agent proposed. A non-2xx response uses the same outcome-unknown wording as Gate A: an error status can come after the server wrote. Both gates set `consequentialHint: true` and the other hints to `false`, and the server checks the request as it would from the button.
-
-## Long-running tasks
-
-`execute` returns one result when its promise settles. Progress reporting is not in the spec. [Issue #196](https://github.com/webmachinelearning/webmcp/issues/196) proposes progress reports, and [issue #85](https://github.com/webmachinelearning/webmcp/issues/85) proposes extra lifecycle events for long-running work. Both are still open, and Chrome's WebMCP update log does not list either.
-
-For work that can outlast a single call (an export, a render, a search over a large catalog):
-
-- Return a job id from the tool that starts the work, and register a separate read-only tool that reports that id: `pending`, `done` with the result, or `failed` with a reason. The agent polls the status tool instead of holding one call open.
-- Honor the `AbortSignal` passed to `execute`. Pass it to `fetch`, and stop local work when it aborts. To cap a call the page itself should give up on, combine it with a timeout the page chooses: `AbortSignal.any([signal, AbortSignal.timeout(ms)])`.
-- If the signal aborts or the connection drops, the server may still finish the job. Report the outcome as unknown, the same way a tier 3 tool does, and point the agent at the status tool. Do not tell it to start a second job.
+Send what the user confirmed (`confirmed.text`), which may differ from what the agent proposed. A non-2xx response uses the same outcome-unknown wording as Gate A: an error status can come after the server wrote. Both gates set `consequentialHint: true` as well, and the server checks the request as it would from the button.

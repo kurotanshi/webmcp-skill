@@ -106,12 +106,7 @@ await ctx.registerTool(
       properties: { query: { type: 'string', description: 'Keywords, for example "blue mug".' } },
       required: ['query'],
     },
-    annotations: {
-      readOnlyHint: true,
-      untrustedContentHint: false,
-      consequentialHint: false,
-      debugging: false,
-    },
+    annotations: { readOnlyHint: true },
     async execute(input, { signal }) {
       if (typeof input?.query !== 'string') return { ok: false, message: 'query must be a string.' }
       const all = catalog.search(input.query.slice(0, 100))
@@ -127,7 +122,7 @@ await ctx.registerTool(
 - `title` is for display in browser UI; localize it. `description` is for the model.
 - `inputSchema` and `outputSchema` are JSON Schema values. `registerTool()` runs the spec's "serialize a JavaScript object to a JSON object string" step on each one ([PR #410](https://github.com/webmachinelearning/webmcp/pull/410)). The JSON text must parse back to an object or an array. A `toJSON()` that returns a primitive (`1`, a string, `null`) makes `registerTool()` reject with `TypeError` *(polyfill-tested)*. So does a `toJSON()` that returns `undefined`, or a cycle, because `JSON.stringify` produced no JSON text. An array passes that check. Prefer a schema object anyway.
 - `executeTool()` runs the same step on its input. Omitting the input is fine: the spec substitutes `{}`. An array is accepted. A `toJSON()` that returns a primitive rejects with `TypeError` *(polyfill-tested)*.
-- Annotations are hints. The browser does not enforce them. Pass an `annotations` object and set every hint to `true` or `false`: `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, `debugging`. The IDL still defaults an omitted member to `false`, so a tool that sets only the true ones is reported as the rest being `false` *(polyfill-tested)*. [Issue #53](https://github.com/webmachinelearning/webmcp/issues/53) leans toward a tri-state (unset, true, false), and open [PR #407](https://github.com/webmachinelearning/webmcp/pull/407) proposes dropping those defaults. An agent may treat an unset hint as unknown. An explicit `false` stays a claim either way.
+- Annotations are hints to the agent. None of them is enforced by the browser. Set the ones that are true for the tool, and leave `debugging` unset. An omitted hint defaults to `false` *(polyfill-tested)*.
 
 ## When registerTool rejects
 
@@ -182,13 +177,9 @@ ctx.waitForToolsUntil?.(ready)
 
 `waitForToolsUntil()` is synchronous and can be called more than once; the page counts as ready when every promise passed in has settled, or after a browser-defined timeout. Chrome's current timeout is 10 seconds (<https://developer.chrome.com/docs/ai/webmcp/updates>). It is newer than the rest of the API, so call it with `?.`.
 
-On a full page load, an agent cannot tell whether the page will call `waitForToolsUntil()`. The cutoff for that first wait is still open ([issue #328](https://github.com/webmachinelearning/webmcp/issues/328)): when `<head>` finishes parsing, or at `DOMContentLoaded`. The spec does not pick one.
-
 ## Reading and calling tools from the page
 
 `getTools()` and `executeTool()` are for JavaScript on the page: an in-page assistant, a debug panel, tests. A browser's built-in agent reads tools through its own channel.
-
-`getTools()` is a method of `document.modelContext`. Moving it to `window.getTools()` is under discussion in draft [PR #408](https://github.com/webmachinelearning/webmcp/pull/408) and is not in the spec text checked here. Keep calling `document.modelContext.getTools()`.
 
 ```js
 const tools = await ctx.getTools()
@@ -210,7 +201,6 @@ const result = JSON.parse(json) // executeTool resolves to a JSON string
 - The `tools` permissions policy defaults to `'self'`. A cross-origin iframe cannot register, list or call tools unless the embedder writes `<iframe allow="tools">`.
 - `Permissions-Policy: tools=()` turns WebMCP off for a document and all its frames.
 - A tool is visible only to same-origin documents by default. Cross-origin visibility needs both sides to opt in: the provider lists origins in `exposedTo`, and the caller lists origins in `getTools({ fromOrigins })`. Leave `exposedTo` empty unless the user asks for cross-origin tools.
-- Whether a cross-origin iframe must also opt in before the browser's own agent uses its tools is under discussion in [issue #389](https://github.com/webmachinelearning/webmcp/issues/389). The spec text checked here does not require that opt-in. What it does require is the embedder's `allow="tools"`, and `exposedTo` / `fromOrigins` when another document calls the tools.
 
 ## TypeScript
 

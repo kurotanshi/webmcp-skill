@@ -15,7 +15,7 @@ WebMCP is a W3C Community Group draft in origin trial, and the API has changed s
 
 - If you can reach the web, skim the IDL in the current spec (<https://webmachinelearning.github.io/webmcp/>) first. Where it differs from `references/api.md`, follow the spec and tell the user what changed.
 - Write new code against `document.modelContext`. Older tutorials use `navigator.modelContext`. Chrome deprecated that name in version 150 and removed it in version 152.
-- This skill's worked examples register tools from JavaScript with `registerTool()`. HTML forms can be tools too; see [Declarative forms](#declarative-forms). That form is not in the spec text.
+- This skill covers tools registered from JavaScript with `registerTool()`. Marking up HTML forms as tools is not part of the spec text this skill was checked against, so it is left out.
 - Tools are a progressive enhancement. The site has to work exactly as before in a browser with no WebMCP, so guard every entry point with feature detection.
 
 ## Workflow
@@ -38,11 +38,9 @@ Read the code before proposing anything. You are looking for:
 
 | Tier | What it covers | Examples | How it is exposed |
 | --- | --- | --- | --- |
-| 1. Read-only | Looks things up, changes nothing | search, get details, list saved items | Always registered. `readOnlyHint: true`, the other hints `false` |
-| 2. Reversible write | Changes state the user can undo in one step, with no cost to anyone else. Includes tools that only change what is on screen | favorite, add to cart, fill a draft, apply a filter, open a dialog | Always registered. Every hint `false`, including `readOnlyHint`. Returns the full state after the change |
-| 3. Needs the user's OK | Hard to undo, costs money, sends something to other people, or touches account security | submit, post, pay, delete, change password | `consequentialHint: true`, the other hints `false`, **and** a real gate (below) |
-
-Set every hint to `true` or `false`: `readOnlyHint`, `untrustedContentHint`, `consequentialHint` and `debugging`. `untrustedContentHint` follows the result, not the tier. Set it to `true` when the tool can return other people's text. The IDL still fills an omitted hint in as `false`, but [issue #53](https://github.com/webmachinelearning/webmcp/issues/53) leans toward a tri-state (unset, true, false) and [PR #407](https://github.com/webmachinelearning/webmcp/pull/407) proposes dropping those defaults, so an agent may treat an unset hint as unknown. An explicit `false` is a claim either way. Details are in `references/api.md`.
+| 1. Read-only | Looks things up, changes nothing | search, get details, list saved items | Always registered. `readOnlyHint: true` |
+| 2. Reversible write | Changes state the user can undo in one step, with no cost to anyone else. Includes tools that only change what is on screen | favorite, add to cart, fill a draft, apply a filter, open a dialog | Always registered. Returns the full state after the change |
+| 3. Needs the user's OK | Hard to undo, costs money, sends something to other people, or touches account security | submit, post, pay, delete, change password | `consequentialHint: true` **and** a real gate (below) |
 
 If you are unsure between two tiers, pick the higher one. Some actions should not be tools at all (password reset, changing payment details, admin functions); say so in the list instead of quietly leaving them out.
 
@@ -121,25 +119,10 @@ End with a short report in this shape:
 
 When the site already has WebMCP tools, skip to steps 5 and 6, and also check each tool against `references/tool-design.md`. Report findings by severity; do not rewrite working tools without asking.
 
-## Declarative forms
-
-The form-attribute API lives only in the spec repository's [`declarative-api-explainer.md`](https://github.com/webmachinelearning/webmcp/blob/818b5c0492a8a23a4ee8bc3d988416684a380f3f/declarative-api-explainer.md). It is not in the spec text (`index.bs`) this skill was checked against. Chrome documents the shape it ships at <https://developer.chrome.com/docs/ai/webmcp/declarative-api>. For longer patterns, use Chrome Labs' [`build-webmcp-tools`](https://github.com/GoogleChromeLabs/webmcp-tools/blob/main/webmcp-skills/skills/build-webmcp-tools/references/declarative-patterns.md) reference.
-
-A form with `toolname` and `tooldescription` is a tool. Its fields are the input.
-
-```html
-<form toolname="search_flights" tooldescription="Search flights and show the matches on this page.">
-  <input type="text" name="query" toolparamdescription="Keywords, for example Paris.">
-  <button type="submit">Search</button>
-</form>
-```
-
-Without `toolautosubmit`, the agent fills the form and the user submits it. With `toolautosubmit`, the agent submits it. The risk tiers and the security checklist still apply: a form that posts, pays or deletes is tier 3, and a form that returns other people's text is untrusted content. The worked examples in this skill stay on `registerTool()`.
-
 ## Reference files
 
 - `references/api.md`: the API surface, lifecycle, feature detection, polyfill, typing, and pitfalls. Read before writing any registration code.
-- `references/tool-design.md`: naming, descriptions, schemas, result shapes, examples per tier, and long-running tasks.
+- `references/tool-design.md`: naming, descriptions, schemas, result shapes, with examples per tier.
 - `references/security.md`: threats and the site-side checklist.
 - `references/testing.md`: Vitest with the polyfill, checks in a real browser, DevTools.
 - `references/frameworks.md`: Vue and Pinia and plain JavaScript patterns, and where to look for React and Angular. The code samples in the references use placeholder store and function names; use the project's own.

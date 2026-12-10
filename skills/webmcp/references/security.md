@@ -42,8 +42,6 @@ When you write a sanitizer or a test fixture that needs these characters, write 
 
 Any script running in the page, including analytics, chat widgets, ad tags and a compromised dependency, can call `document.modelContext.registerTool()`. Its tools are indistinguishable from the site's own: same origin, same list. It can also register a name before the site does, so the site's registration fails and the agent calls the impostor.
 
-Nothing in the platform yet restricts which of those scripts may register tools. A response-header policy for that is proposed in [issue #394](https://github.com/webmachinelearning/webmcp/issues/394) and is not in the spec. Until it exists, the steps below are what the site can actually do.
-
 What the site does:
 
 - Move third-party code that does not need the page into a cross-origin `<iframe>` **without** `allow="tools"`. The `tools` permissions policy defaults to `'self'`, so that frame cannot register, list or call tools.
