@@ -147,7 +147,8 @@ export function createSetFavoriteTool() {
       required: ['id', 'favorited'],
     },
     async execute(input) {
-      const id = typeof input?.id === 'string' ? input.id : ''
+      if (typeof input?.id !== 'string') return { ok: false, message: 'id must be a string.' }
+      const id = input.id
       if (!getSession(id)) return { ok: false, message: `No session with id "${id}". Call search_sessions to find the id.` }
       if (typeof input?.favorited !== 'boolean') return { ok: false, message: 'favorited must be true or false.' }
       const store = useFavoritesStore()         // the same store the star button uses
@@ -254,7 +255,7 @@ async execute(input, { signal }) {
     const confirmed = await askUserInPage({ text: proposed }, signal) // the site's own dialog; null on cancel
     if (!confirmed) return { ok: false, message: 'The user cancelled. Nothing was sent.' }
     const res = await fetch('/api/reviews', { method: 'POST', body: JSON.stringify({ text: confirmed.text }), signal })
-    if (!res.ok) return { ok: false, message: `The server refused the review (HTTP ${res.status}).` }
+    if (!res.ok) return { ok: false, message: 'The server did not confirm this, so it may or may not have been saved. Do not send it again yet: ask the user to check whether it went through.' }
     return { ok: true, message: 'Review posted.', posted: await res.json() }
   } finally {
     asking = false
@@ -262,4 +263,4 @@ async execute(input, { signal }) {
 }
 ```
 
-Send what the user confirmed (`confirmed.text`), which may differ from what the agent proposed. Both gates set `consequentialHint: true` as well, and the server checks the request as it would from the button.
+Send what the user confirmed (`confirmed.text`), which may differ from what the agent proposed. A non-2xx response uses the same outcome-unknown wording as Gate A: an error status can come after the server wrote. Both gates set `consequentialHint: true` as well, and the server checks the request as it would from the button.

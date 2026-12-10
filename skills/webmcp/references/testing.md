@@ -140,7 +140,7 @@ Each test file gets its own jsdom, so registrations do not leak between files. W
 
 When a test fails with `OperationError: Tool execution failed.`, the tool threw and the polyfill hid the message. Call the factory's `execute()` directly (`createSetFavoriteTool().execute({ ... }, { signal: new AbortController().signal })`) to see the real exception.
 
-The polyfill follows the spec but is not the browser. These notes come from version 0.2.1; newer versions were not tested. One difference seen there: error messages from a throwing `execute` are replaced by a generic one. Passing polyfill tests show the tool logic is right; they do not show that a given browser agent can see or use the tools.
+The polyfill follows the spec but is not the browser. These notes were re-run against version 0.2.2 and still hold. One difference seen there: error messages from a throwing `execute` are replaced by a generic one (`OperationError: Tool execution failed.`). The same version also rejects a description that is only ASCII whitespace; the spec text at commit `818b5c0` only requires an empty description to reject. Passing polyfill tests show the tool logic is right; they do not show that a given browser agent can see or use the tools.
 
 ## 2. In a real browser
 
@@ -151,7 +151,12 @@ From the DevTools console, or from an automation tool that can evaluate script i
 ```js
 const ctx = document.modelContext
 const tools = await ctx.getTools()
-console.table(tools.map((t) => ({ name: t.name, readOnly: t.annotations?.readOnlyHint, consequential: t.annotations?.consequentialHint })))
+console.table(tools.map((t) => ({
+  name: t.name,
+  readOnly: t.annotations?.readOnlyHint,
+  untrusted: t.annotations?.untrustedContentHint,
+  consequential: t.annotations?.consequentialHint,
+})))
 
 const tool = tools.find((t) => t.name === 'set_favorite')
 JSON.parse(await ctx.executeTool(tool, { id: 'p-1', favorited: true }))
@@ -164,7 +169,7 @@ Check, for each tool:
 3. A tier 3 tool is missing before the user's action, or its confirmation dialog appears and cancelling returns `ok: false`.
 4. Reload with the flag off (or in another browser): no console errors, the site behaves as before.
 
-Chrome DevTools also lists registered tools under **Application → WebMCP**, where you can inspect each schema and try a call.
+Chrome DevTools also lists registered tools under **Application → WebMCP**, where you can inspect each schema and try a call. The [Model Context Tool Inspector](https://github.com/beaufortfrancois/model-context-tool-inspector) extension inspects, monitors and executes the page's tools by hand or with Gemini. Chrome's WebMCP documentation points at the same extension. It is separate from the browser's built-in agent.
 
 If the session has a browser automation tool (Chrome DevTools MCP, Playwright), use it to run the snippet above and take a screenshot before and after a write, and include both in the report.
 

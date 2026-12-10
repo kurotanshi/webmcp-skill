@@ -1,6 +1,6 @@
 # WebMCP API reference
 
-Checked on 2026-12-10 against the spec source (`webmachinelearning/webmcp`, `index.bs`, main branch at commit `818b5c0`, 2026-12-08). Behaviors marked *(polyfill-tested)* were run against `@w3c/webmcp-polyfill` 0.2.1. The API is still changing; if the current spec disagrees with this file, follow the spec.
+Checked on 2026-12-10 against the spec source (`webmachinelearning/webmcp`, `index.bs`, main branch at commit `818b5c0`, 2026-12-08). Behaviors marked *(polyfill-tested)* were run against `@w3c/webmcp-polyfill` 0.2.2. The API is still changing; if the current spec disagrees with this file, follow the spec.
 
 - Spec: <https://webmachinelearning.github.io/webmcp/>
 - Chrome documentation: <https://developer.chrome.com/docs/ai/webmcp>, and the per-version change log: <https://developer.chrome.com/docs/ai/webmcp/updates>
@@ -120,8 +120,9 @@ await ctx.registerTool(
 - `registerTool()` resolves to `undefined`. It does not return the tool.
 - `name`: 1 to 128 characters, only ASCII letters, digits, `_`, `-` and `.`. That is the spec's limit; see `tool-design.md` for the much shorter lengths Chrome recommends.
 - `title` is for display in browser UI; localize it. `description` is for the model.
-- `inputSchema` and `outputSchema` are plain JSON Schema objects. They must survive `JSON.stringify` (no cycles, no class instances).
-- Annotations are hints to the agent. None of them is enforced by the browser. Set the ones that are true for the tool, and leave `debugging` unset.
+- `inputSchema` and `outputSchema` are JSON Schema values. `registerTool()` runs the spec's "serialize a JavaScript object to a JSON object string" step on each one ([PR #410](https://github.com/webmachinelearning/webmcp/pull/410)). The JSON text must parse back to an object or an array. A `toJSON()` that returns a primitive (`1`, a string, `null`) makes `registerTool()` reject with `TypeError` *(polyfill-tested)*. So does a `toJSON()` that returns `undefined`, or a cycle, because `JSON.stringify` produced no JSON text. An array passes that check. Prefer a schema object anyway.
+- `executeTool()` runs the same step on its input. Omitting the input is fine: the spec substitutes `{}`. An array is accepted. A `toJSON()` that returns a primitive rejects with `TypeError` *(polyfill-tested)*.
+- Annotations are hints to the agent. None of them is enforced by the browser. Set the ones that are true for the tool, and leave `debugging` unset. An omitted hint defaults to `false` *(polyfill-tested)*.
 
 ## When registerTool rejects
 
@@ -134,9 +135,11 @@ await ctx.registerTool(
 | The `tools` permissions policy blocks this document | `NotAllowedError` |
 | The signal passed in is already aborted | the signal's abort reason *(polyfill-tested)* |
 | An `exposedTo` entry is not a valid, potentially trustworthy origin | `SecurityError` |
-| A schema cannot be serialized | the exception from serialization, usually `TypeError` |
+| A schema serializes to a primitive, or cannot be serialized | `TypeError` *(polyfill-tested)* |
 
 Always handle the rejection. A duplicate-name rejection on a name you own is worth logging loudly: either your own code registered twice (a component mounted twice, hot reload) or another script on the page took the name first.
+
+An empty description rejects with `InvalidStateError`. Polyfill 0.2.2 also rejects a description made only of ASCII whitespace, with that same error *(polyfill-tested)*. The spec text at `818b5c0` only names the empty string.
 
 ## The execute callback
 
@@ -172,7 +175,7 @@ const ready = registerAll(ctx, [searchTool, favoriteTool], signal) // in framewo
 ctx.waitForToolsUntil?.(ready)
 ```
 
-`waitForToolsUntil()` is synchronous and can be called more than once; the page counts as ready when every promise passed in has settled, or after a browser-defined timeout. It is newer than the rest of the API, so call it with `?.`.
+`waitForToolsUntil()` is synchronous and can be called more than once; the page counts as ready when every promise passed in has settled, or after a browser-defined timeout. Chrome's current timeout is 10 seconds (<https://developer.chrome.com/docs/ai/webmcp/updates>). It is newer than the rest of the API, so call it with `?.`.
 
 ## Reading and calling tools from the page
 

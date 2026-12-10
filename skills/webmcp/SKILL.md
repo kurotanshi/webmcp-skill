@@ -14,7 +14,7 @@ Your job with this skill is to add tools to an existing site (or review tools th
 WebMCP is a W3C Community Group draft in origin trial, and the API has changed several times. `references/api.md` was checked on 2026-12-10 against the spec's main branch (last commit 2026-12-08).
 
 - If you can reach the web, skim the IDL in the current spec (<https://webmachinelearning.github.io/webmcp/>) first. Where it differs from `references/api.md`, follow the spec and tell the user what changed.
-- Write new code against `document.modelContext`. Older tutorials use `navigator.modelContext`; that name was replaced in May 2026.
+- Write new code against `document.modelContext`. Older tutorials use `navigator.modelContext`. Chrome deprecated that name in version 150 and removed it in version 152.
 - This skill covers tools registered from JavaScript with `registerTool()`. Marking up HTML forms as tools is not part of the spec text this skill was checked against, so it is left out.
 - Tools are a progressive enhancement. The site has to work exactly as before in a browser with no WebMCP, so guard every entry point with feature detection.
 

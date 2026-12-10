@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Fails when files contain invisible characters that can hide text from a human reviewer
-// while a model still reads it: zero-width, bidi controls, word joiners, BOM inside a file,
-// and Unicode tag characters.
+// while a model still reads it: the soft hyphen, the combining grapheme joiner, zero-width
+// characters, bidi controls (including the Arabic letter mark), word joiners, a BOM inside
+// a file, and Unicode tag characters.
 // Usage: node check-invisible.mjs <file-or-directory> [...]
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|\u{E0000}|[\u{E0020}-\u{E007F}]/u
+const INVISIBLE = /[\u00AD\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build'])
 const TEXT_FILE = /\.(m?[jt]sx?|vue|svelte|astro|json|html?|md)$/
 
